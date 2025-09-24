@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>水印工具</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <!-- 头部工具栏 -->
+        <header class="toolbar">
+            <div class="toolbar-section">
+                <button id="import-images" class="btn btn-primary">导入图片</button>
+                <button id="import-folder" class="btn btn-secondary">导入文件夹</button>
+                <button id="clear-all" class="btn btn-danger">清空</button>
+            </div>
+            <div class="toolbar-section">
+                <button id="save-template" class="btn btn-secondary">保存模板</button>
+                <select id="template-select" class="form-control">
+                    <option value="">选择模板</option>
+                </select>
+                <button id="delete-template" class="btn btn-danger">删除模板</button>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <!-- 左侧文件列表 -->
+            <div class="sidebar">
+                <h3>图片列表</h3>
+                <div id="file-list" class="file-list">
+                    <div class="drop-zone" id="drop-zone">
+                        <p>拖拽图片到这里<br>或点击"导入图片"按钮</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 中间预览区域 -->
+            <div class="preview-area">
+                <div class="preview-header">
+                    <h3>预览</h3>
+                    <div class="zoom-controls">
+                        <button id="zoom-fit" class="btn btn-small">适应</button>
+                        <button id="zoom-100" class="btn btn-small">100%</button>
+                        <span id="zoom-level">100%</span>
+                    </div>
+                </div>
+                <div class="preview-container">
+                    <canvas id="preview-canvas"></canvas>
+                    <div id="no-image" class="no-image">
+                        <p>请选择图片开始编辑</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧控制面板 -->
+            <div class="control-panel">
+                <div class="panel-section">
+                    <h3>水印类型</h3>
+                    <div class="radio-group">
+                        <label>
+                            <input type="radio" name="watermark-type" value="text" checked>
+                            文本水印
+                        </label>
+                        <label>
+                            <input type="radio" name="watermark-type" value="image">
+                            图片水印
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 文本水印控制 -->
+                <div id="text-controls" class="panel-section">
+                    <h4>文本设置</h4>
+                    <div class="form-group">
+                        <label>文本内容：</label>
+                        <textarea id="text-content" placeholder="输入水印文字">水印文字</textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>字体：</label>
+                        <select id="font-family">
+                            <option value="Arial">Arial</option>
+                            <option value="Microsoft YaHei">微软雅黑</option>
+                            <option value="SimSun">宋体</option>
+                            <option value="SimHei">黑体</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>字体大小：</label>
+                        <input type="range" id="font-size" min="12" max="200" value="48">
+                        <span id="font-size-value">48px</span>
+                    </div>
+                    <div class="form-group">
+                        <label>颜色：</label>
+                        <input type="color" id="text-color" value="#ffffff">
+                    </div>
+                    <div class="form-group">
+                        <label>描边：</label>
+                        <input type="checkbox" id="text-stroke">
+                        <input type="color" id="stroke-color" value="#000000">
+                        <input type="range" id="stroke-width" min="0" max="10" value="2">
+                        <span id="stroke-width-value">2px</span>
+                    </div>
+                </div>
+
+                <!-- 图片水印控制 -->
+                <div id="image-controls" class="panel-section" style="display: none;">
+                    <h4>图片设置</h4>
+                    <div class="form-group">
+                        <button id="select-watermark" class="btn btn-primary">选择水印图片</button>
+                        <div id="watermark-preview" class="watermark-preview"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>缩放：</label>
+                        <input type="range" id="image-scale" min="10" max="200" value="100">
+                        <span id="image-scale-value">100%</span>
+                    </div>
+                </div>
+
+                <!-- 位置控制 -->
+                <div class="panel-section">
+                    <h4>位置设置</h4>
+                    <div class="position-grid">
+                        <button class="pos-btn" data-position="top-left">↖</button>
+                        <button class="pos-btn" data-position="top-center">↑</button>
+                        <button class="pos-btn" data-position="top-right">↗</button>
+                        <button class="pos-btn" data-position="center-left">←</button>
+                        <button class="pos-btn" data-position="center">⊙</button>
+                        <button class="pos-btn" data-position="center-right">→</button>
+                        <button class="pos-btn" data-position="bottom-left">↙</button>
+                        <button class="pos-btn" data-position="bottom-center">↓</button>
+                        <button class="pos-btn" data-position="bottom-right">↘</button>
+                    </div>
+                    <div class="form-group">
+                        <label>X偏移：</label>
+                        <input type="range" id="offset-x" min="-200" max="200" value="0">
+                        <span id="offset-x-value">0px</span>
+                    </div>
+                    <div class="form-group">
+                        <label>Y偏移：</label>
+                        <input type="range" id="offset-y" min="-200" max="200" value="0">
+                        <span id="offset-y-value">0px</span>
+                    </div>
+                </div>
+
+                <!-- 样式控制 -->
+                <div class="panel-section">
+                    <h4>样式设置</h4>
+                    <div class="form-group">
+                        <label>透明度：</label>
+                        <input type="range" id="opacity" min="0" max="100" value="80">
+                        <span id="opacity-value">80%</span>
+                    </div>
+                    <div class="form-group">
+                        <label>旋转角度：</label>
+                        <input type="range" id="rotation" min="-180" max="180" value="0">
+                        <span id="rotation-value">0°</span>
+                    </div>
+                </div>
+
+                <!-- 导出设置 -->
+                <div class="panel-section">
+                    <h4>导出设置</h4>
+                    <div class="form-group">
+                        <label>输出格式：</label>
+                        <select id="output-format">
+                            <option value="jpeg">JPEG</option>
+                            <option value="png">PNG</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>文件命名：</label>
+                        <select id="naming-rule">
+                            <option value="original">保留原文件名</option>
+                            <option value="prefix">添加前缀</option>
+                            <option value="suffix">添加后缀</option>
+                        </select>
+                        <input type="text" id="naming-text" placeholder="前缀/后缀" style="display: none;">
+                    </div>
+                    <div class="form-group">
+                        <button id="select-output" class="btn btn-primary">选择输出文件夹</button>
+                        <div id="output-path" class="output-path"></div>
+                    </div>
+                    <button id="export-all" class="btn btn-success btn-large">导出所有图片</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 进度条 -->
+        <div id="progress-bar" class="progress-bar" style="display: none;">
+            <div class="progress-fill"></div>
+            <span class="progress-text">0%</span>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
