@@ -33,7 +33,14 @@ class WatermarkApp {
                 color: '#ffffff',
                 hasStroke: false,
                 strokeColor: '#000000',
-                strokeWidth: 2
+                strokeWidth: 2,
+                bold: false,
+                italic: false,
+                hasShadow: false,
+                shadowColor: '#000000',
+                shadowOffsetX: 3,
+                shadowOffsetY: 3,
+                shadowBlur: 5
             },
             image: {
                 path: '',
@@ -48,10 +55,20 @@ class WatermarkApp {
             },
             style: {
                 opacity: 80,
-                rotation: 0
+                rotation: 0,
+                scaleX: 1,
+                scaleY: 1
             },
             export: {
                 format: 'jpeg',
+                quality: 90,
+                resizeMode: 'none',
+                targetWidth: 1920,
+                targetHeight: 1080,
+                scalePercentage: 100,
+                customWidth: 1920,
+                customHeight: 1080,
+                keepAspectRatio: true,
                 namingRule: 'original',
                 namingText: ''
             }
@@ -79,13 +96,25 @@ class WatermarkApp {
             // 文本控制
             textContent: document.getElementById('text-content'),
             fontFamily: document.getElementById('font-family'),
+            loadSystemFonts: document.getElementById('load-system-fonts'),
             fontSize: document.getElementById('font-size'),
             fontSizeValue: document.getElementById('font-size-value'),
+            fontBold: document.getElementById('font-bold'),
+            fontItalic: document.getElementById('font-italic'),
             textColor: document.getElementById('text-color'),
             textStroke: document.getElementById('text-stroke'),
             strokeColor: document.getElementById('stroke-color'),
             strokeWidth: document.getElementById('stroke-width'),
             strokeWidthValue: document.getElementById('stroke-width-value'),
+            textShadow: document.getElementById('text-shadow'),
+            shadowControls: document.getElementById('shadow-controls'),
+            shadowColor: document.getElementById('shadow-color'),
+            shadowOffsetX: document.getElementById('shadow-offset-x'),
+            shadowOffsetXValue: document.getElementById('shadow-offset-x-value'),
+            shadowOffsetY: document.getElementById('shadow-offset-y'),
+            shadowOffsetYValue: document.getElementById('shadow-offset-y-value'),
+            shadowBlur: document.getElementById('shadow-blur'),
+            shadowBlurValue: document.getElementById('shadow-blur-value'),
 
             // 图片控制
             selectWatermark: document.getElementById('select-watermark'),
@@ -108,6 +137,18 @@ class WatermarkApp {
 
             // 导出设置
             outputFormat: document.getElementById('output-format'),
+            jpegQuality: document.getElementById('jpeg-quality'),
+            jpegQualityValue: document.getElementById('jpeg-quality-value'),
+            jpegQualityGroup: document.getElementById('jpeg-quality-group'),
+            resizeMode: document.getElementById('resize-mode'),
+            resizeControls: document.getElementById('resize-controls'),
+            targetWidth: document.getElementById('target-width'),
+            targetHeight: document.getElementById('target-height'),
+            scalePercentage: document.getElementById('scale-percentage'),
+            scalePercentageValue: document.getElementById('scale-percentage-value'),
+            customWidth: document.getElementById('custom-width'),
+            customHeight: document.getElementById('custom-height'),
+            keepAspectRatio: document.getElementById('keep-aspect-ratio'),
             namingRule: document.getElementById('naming-rule'),
             namingText: document.getElementById('naming-text'),
             selectOutput: document.getElementById('select-output'),
@@ -129,6 +170,14 @@ class WatermarkApp {
             progressFill: document.querySelector('.progress-fill'),
             progressText: document.querySelector('.progress-text')
         };
+
+        // 初始化高级交互
+        this.watermarkBounds = { x: 0, y: 0, width: 0, height: 0 };
+        this.isWatermarkSelected = false;
+        this.dragMode = 'none'; // none, move, rotate, scale
+        this.dragStart = { x: 0, y: 0 };
+        this.initialRotation = 0;
+        this.initialScale = { x: 1, y: 1 };
     }
 
     bindEvents() {
@@ -148,15 +197,37 @@ class WatermarkApp {
         // 文本控制事件
         this.elements.textContent.addEventListener('input', () => this.updatePreview());
         this.elements.fontFamily.addEventListener('change', () => this.updatePreview());
+        this.elements.loadSystemFonts.addEventListener('click', () => this.loadSystemFonts());
         this.elements.fontSize.addEventListener('input', (e) => {
             this.elements.fontSizeValue.textContent = e.target.value + 'px';
             this.updatePreview();
         });
+        this.elements.fontBold.addEventListener('change', () => this.updatePreview());
+        this.elements.fontItalic.addEventListener('change', () => this.updatePreview());
         this.elements.textColor.addEventListener('change', () => this.updatePreview());
         this.elements.textStroke.addEventListener('change', () => this.updatePreview());
         this.elements.strokeColor.addEventListener('change', () => this.updatePreview());
         this.elements.strokeWidth.addEventListener('input', (e) => {
             this.elements.strokeWidthValue.textContent = e.target.value + 'px';
+            this.updatePreview();
+        });
+
+        // 阴影控制事件
+        this.elements.textShadow.addEventListener('change', (e) => {
+            this.elements.shadowControls.style.display = e.target.checked ? 'block' : 'none';
+            this.updatePreview();
+        });
+        this.elements.shadowColor.addEventListener('change', () => this.updatePreview());
+        this.elements.shadowOffsetX.addEventListener('input', (e) => {
+            this.elements.shadowOffsetXValue.textContent = e.target.value + 'px';
+            this.updatePreview();
+        });
+        this.elements.shadowOffsetY.addEventListener('input', (e) => {
+            this.elements.shadowOffsetYValue.textContent = e.target.value + 'px';
+            this.updatePreview();
+        });
+        this.elements.shadowBlur.addEventListener('input', (e) => {
+            this.elements.shadowBlurValue.textContent = e.target.value + 'px';
             this.updatePreview();
         });
 
@@ -191,6 +262,17 @@ class WatermarkApp {
         });
 
         // 导出设置
+        this.elements.outputFormat.addEventListener('change', (e) => {
+            this.elements.jpegQualityGroup.style.display = e.target.value === 'jpeg' ? 'block' : 'none';
+        });
+        this.elements.jpegQuality.addEventListener('input', (e) => {
+            this.elements.jpegQualityValue.textContent = e.target.value + '%';
+        });
+        this.elements.resizeMode.addEventListener('change', (e) => this.updateResizeControls(e.target.value));
+        this.elements.scalePercentage.addEventListener('input', (e) => {
+            this.elements.scalePercentageValue.textContent = e.target.value + '%';
+        });
+        this.elements.keepAspectRatio.addEventListener('change', (e) => this.handleAspectRatioChange(e.target.checked));
         this.elements.namingRule.addEventListener('change', (e) => {
             const showText = e.target.value !== 'original';
             this.elements.namingText.style.display = showText ? 'block' : 'none';
@@ -202,11 +284,12 @@ class WatermarkApp {
         this.elements.zoomFit.addEventListener('click', () => this.zoomToFit());
         this.elements.zoom100.addEventListener('click', () => this.zoomTo100());
 
-        // Canvas事件
+        // Canvas事件 - 高级交互
         this.canvas.addEventListener('mousedown', (e) => this.onMouseDown(e));
         this.canvas.addEventListener('mousemove', (e) => this.onMouseMove(e));
         this.canvas.addEventListener('mouseup', (e) => this.onMouseUp(e));
         this.canvas.addEventListener('wheel', (e) => this.onWheel(e));
+        this.canvas.addEventListener('dblclick', (e) => this.onDoubleClick(e));
 
         // 模板管理
         this.elements.saveTemplate.addEventListener('click', () => this.saveTemplate());
@@ -215,6 +298,9 @@ class WatermarkApp {
 
         // 窗口关闭时保存配置
         window.addEventListener('beforeunload', () => this.saveConfig());
+
+        // 键盘快捷键
+        window.addEventListener('keydown', (e) => this.handleKeyDown(e));
     }
 
     setupDropZone() {
@@ -491,10 +577,17 @@ class WatermarkApp {
         settings.text.content = this.elements.textContent.value;
         settings.text.fontFamily = this.elements.fontFamily.value;
         settings.text.fontSize = parseInt(this.elements.fontSize.value);
+        settings.text.bold = this.elements.fontBold.checked;
+        settings.text.italic = this.elements.fontItalic.checked;
         settings.text.color = this.elements.textColor.value;
         settings.text.hasStroke = this.elements.textStroke.checked;
         settings.text.strokeColor = this.elements.strokeColor.value;
         settings.text.strokeWidth = parseInt(this.elements.strokeWidth.value);
+        settings.text.hasShadow = this.elements.textShadow.checked;
+        settings.text.shadowColor = this.elements.shadowColor.value;
+        settings.text.shadowOffsetX = parseInt(this.elements.shadowOffsetX.value);
+        settings.text.shadowOffsetY = parseInt(this.elements.shadowOffsetY.value);
+        settings.text.shadowBlur = parseInt(this.elements.shadowBlur.value);
 
         // 图片设置
         settings.image.scale = parseInt(this.elements.imageScale.value);
@@ -509,6 +602,14 @@ class WatermarkApp {
 
         // 导出设置
         settings.export.format = this.elements.outputFormat.value;
+        settings.export.quality = parseInt(this.elements.jpegQuality.value);
+        settings.export.resizeMode = this.elements.resizeMode.value;
+        settings.export.targetWidth = parseInt(this.elements.targetWidth.value);
+        settings.export.targetHeight = parseInt(this.elements.targetHeight.value);
+        settings.export.scalePercentage = parseInt(this.elements.scalePercentage.value);
+        settings.export.customWidth = parseInt(this.elements.customWidth.value);
+        settings.export.customHeight = parseInt(this.elements.customHeight.value);
+        settings.export.keepAspectRatio = this.elements.keepAspectRatio.checked;
         settings.export.namingRule = this.elements.namingRule.value;
         settings.export.namingText = this.elements.namingText.value;
     }
@@ -608,12 +709,28 @@ class WatermarkApp {
     }
 
     drawTextWatermark(ctx, textSettings) {
-        const font = `${textSettings.fontSize}px ${textSettings.fontFamily}`;
+        const fontWeight = textSettings.bold ? 'bold' : 'normal';
+        const fontStyle = textSettings.italic ? 'italic' : 'normal';
+        const font = `${fontStyle} ${fontWeight} ${textSettings.fontSize}px ${textSettings.fontFamily}`;
+
         ctx.font = font;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
         const text = textSettings.content;
+
+        // 应用缩放
+        const scaleX = this.watermarkSettings.style.scaleX || 1;
+        const scaleY = this.watermarkSettings.style.scaleY || 1;
+        ctx.scale(scaleX, scaleY);
+
+        // 绘制阴影
+        if (textSettings.hasShadow) {
+            ctx.shadowColor = textSettings.shadowColor;
+            ctx.shadowOffsetX = textSettings.shadowOffsetX;
+            ctx.shadowOffsetY = textSettings.shadowOffsetY;
+            ctx.shadowBlur = textSettings.shadowBlur;
+        }
 
         // 绘制描边
         if (textSettings.hasStroke) {
@@ -625,6 +742,12 @@ class WatermarkApp {
         // 绘制文字
         ctx.fillStyle = textSettings.color;
         ctx.fillText(text, 0, 0);
+
+        // 重置阴影
+        ctx.shadowColor = 'transparent';
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowBlur = 0;
     }
 
     drawImageWatermark(ctx, imageSettings) {
@@ -643,7 +766,146 @@ class WatermarkApp {
         );
     }
 
-    // 鼠标事件处理
+    // 加载系统字体
+    async loadSystemFonts() {
+        try {
+            // 检查浏览器是否支持字体访问API
+            if ('queryLocalFonts' in window) {
+                const fonts = await window.queryLocalFonts();
+                const fontSelect = this.elements.fontFamily;
+
+                // 清除现有选项
+                const customOptions = Array.from(fontSelect.options).filter(option => option.dataset.custom);
+                customOptions.forEach(option => option.remove());
+
+                // 添加系统字体
+                const uniqueFonts = [...new Set(fonts.map(font => font.family))];
+                uniqueFonts.sort().forEach(fontFamily => {
+                    const option = document.createElement('option');
+                    option.value = fontFamily;
+                    option.textContent = fontFamily;
+                    option.dataset.custom = 'true';
+                    fontSelect.appendChild(option);
+                });
+
+                this.showToast('系统字体加载完成', 'success');
+            } else {
+                this.showToast('浏览器不支持系统字体访问', 'warning');
+            }
+        } catch (error) {
+            console.error('Error loading system fonts:', error);
+            this.showToast('加载系统字体失败', 'error');
+        }
+    }
+
+    // 更新尺寸调整控件显示
+    updateResizeControls(mode) {
+        const controls = this.elements.resizeControls;
+        const widthControl = document.getElementById('width-control');
+        const heightControl = document.getElementById('height-control');
+        const percentageControl = document.getElementById('percentage-control');
+        const customControl = document.getElementById('custom-control');
+
+        // 隐藏所有控件
+        [widthControl, heightControl, percentageControl, customControl].forEach(ctrl => {
+            if (ctrl) ctrl.style.display = 'none';
+        });
+
+        switch (mode) {
+            case 'none':
+                controls.style.display = 'none';
+                break;
+            case 'width':
+                controls.style.display = 'block';
+                if (widthControl) widthControl.style.display = 'block';
+                break;
+            case 'height':
+                controls.style.display = 'block';
+                if (heightControl) heightControl.style.display = 'block';
+                break;
+            case 'percentage':
+                controls.style.display = 'block';
+                if (percentageControl) percentageControl.style.display = 'block';
+                break;
+            case 'custom':
+                controls.style.display = 'block';
+                if (customControl) customControl.style.display = 'block';
+                break;
+        }
+    }
+
+    // 处理宽高比变化
+    handleAspectRatioChange(keepRatio) {
+        if (!keepRatio) return;
+
+        const width = parseInt(this.elements.customWidth.value);
+        const height = parseInt(this.elements.customHeight.value);
+
+        // 存储当前宽高比
+        this.aspectRatio = width / height;
+    }
+
+    // 键盘快捷键处理
+    handleKeyDown(e) {
+        if (!this.isWatermarkSelected) return;
+
+        const step = e.shiftKey ? 10 : 1;
+
+        switch (e.key) {
+            case 'ArrowLeft':
+                e.preventDefault();
+                this.watermarkSettings.position.offsetX -= step;
+                this.elements.offsetX.value = this.watermarkSettings.position.offsetX;
+                this.elements.offsetXValue.textContent = this.watermarkSettings.position.offsetX + 'px';
+                this.updatePreview();
+                break;
+            case 'ArrowRight':
+                e.preventDefault();
+                this.watermarkSettings.position.offsetX += step;
+                this.elements.offsetX.value = this.watermarkSettings.position.offsetX;
+                this.elements.offsetXValue.textContent = this.watermarkSettings.position.offsetX + 'px';
+                this.updatePreview();
+                break;
+            case 'ArrowUp':
+                e.preventDefault();
+                this.watermarkSettings.position.offsetY -= step;
+                this.elements.offsetY.value = this.watermarkSettings.position.offsetY;
+                this.elements.offsetYValue.textContent = this.watermarkSettings.position.offsetY + 'px';
+                this.updatePreview();
+                break;
+            case 'ArrowDown':
+                e.preventDefault();
+                this.watermarkSettings.position.offsetY += step;
+                this.elements.offsetY.value = this.watermarkSettings.position.offsetY;
+                this.elements.offsetYValue.textContent = this.watermarkSettings.position.offsetY + 'px';
+                this.updatePreview();
+                break;
+            case 'Delete':
+                e.preventDefault();
+                this.isWatermarkSelected = false;
+                this.updatePreview();
+                break;
+        }
+    }
+
+    // 双击事件处理
+    onDoubleClick(e) {
+        const rect = this.canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / this.scale;
+        const y = (e.clientY - rect.top) / this.scale;
+
+        if (this.isPointInWatermark(x, y)) {
+            // 双击水印时打开编辑对话框
+            if (this.watermarkSettings.type === 'text') {
+                const newText = prompt('编辑水印文字:', this.watermarkSettings.text.content);
+                if (newText !== null) {
+                    this.watermarkSettings.text.content = newText;
+                    this.elements.textContent.value = newText;
+                    this.updatePreview();
+                }
+            }
+        }
+    // 鼠标事件处理 - 高级交互版本
     onMouseDown(e) {
         const rect = this.canvas.getBoundingClientRect();
         const x = (e.clientX - rect.left) / this.scale;
@@ -651,28 +913,172 @@ class WatermarkApp {
 
         // 检查是否点击在水印上
         if (this.isPointInWatermark(x, y)) {
+            this.isWatermarkSelected = true;
             this.isDragging = true;
+
+            // 确定拖拽模式
+            const controlPoint = this.getControlPointAt(x, y);
+            if (controlPoint) {
+                this.dragMode = controlPoint.type;
+            } else {
+                this.dragMode = 'move';
+            }
+
             const pos = this.calculateWatermarkPosition();
             this.dragOffset.x = x - pos.x;
             this.dragOffset.y = y - pos.y;
-            this.canvas.style.cursor = 'move';
+
+            // 保存初始状态
+            this.dragStart = { x, y };
+            this.initialRotation = this.watermarkSettings.style.rotation;
+            this.initialScale = {
+                x: this.watermarkSettings.style.scaleX || 1,
+                y: this.watermarkSettings.style.scaleY || 1
+            };
+
+            this.canvas.style.cursor = this.getCursorForDragMode(this.dragMode);
+
+            // 阻止文本选择
+            e.preventDefault();
+        } else {
+            this.isWatermarkSelected = false;
+            this.updatePreview();
         }
     }
 
     onMouseMove(e) {
-        if (!this.isDragging) return;
-
         const rect = this.canvas.getBoundingClientRect();
         const x = (e.clientX - rect.left) / this.scale;
         const y = (e.clientY - rect.top) / this.scale;
 
-        // 更新水印位置
+        // 如果没有拖拽，更新鼠标指针
+        if (!this.isDragging) {
+            if (this.isPointInWatermark(x, y)) {
+                const controlPoint = this.getControlPointAt(x, y);
+                this.canvas.style.cursor = controlPoint ?
+                    this.getCursorForDragMode(controlPoint.type) : 'move';
+            } else {
+                this.canvas.style.cursor = 'crosshair';
+            }
+            return;
+        }
+
+        // 执行拖拽操作
+        switch (this.dragMode) {
+            case 'move':
+                this.handleMoveWatermark(x, y);
+                break;
+            case 'rotate':
+                this.handleRotateWatermark(x, y);
+                break;
+            case 'scale':
+                this.handleScaleWatermark(x, y);
+                break;
+        }
+
+        this.updatePreview();
+    }
+
+    // 处理水印移动
+    handleMoveWatermark(x, y) {
         const newX = x - this.dragOffset.x;
         const newY = y - this.dragOffset.y;
-
-        // 转换为偏移量
         this.updatePositionFromCoordinates(newX, newY);
-        this.updatePreview();
+    }
+
+    // 处理水印旋转
+    handleRotateWatermark(x, y) {
+        const pos = this.calculateWatermarkPosition();
+        const startAngle = Math.atan2(this.dragStart.y - pos.y, this.dragStart.x - pos.x);
+        const currentAngle = Math.atan2(y - pos.y, x - pos.x);
+
+        const deltaAngle = (currentAngle - startAngle) * (180 / Math.PI);
+        const newRotation = this.initialRotation + deltaAngle;
+
+        this.watermarkSettings.style.rotation = Math.round(newRotation);
+        this.elements.rotation.value = this.watermarkSettings.style.rotation;
+        this.elements.rotationValue.textContent = this.watermarkSettings.style.rotation + '°';
+    }
+
+    // 处理水印缩放
+    handleScaleWatermark(x, y) {
+        const pos = this.calculateWatermarkPosition();
+        const startDistance = Math.sqrt(
+            Math.pow(this.dragStart.x - pos.x, 2) +
+            Math.pow(this.dragStart.y - pos.y, 2)
+        );
+        const currentDistance = Math.sqrt(
+            Math.pow(x - pos.x, 2) +
+            Math.pow(y - pos.y, 2)
+        );
+
+        const scaleFactor = currentDistance / startDistance;
+
+        this.watermarkSettings.style.scaleX = Math.max(0.1, Math.min(3, this.initialScale.x * scaleFactor));
+        this.watermarkSettings.style.scaleY = Math.max(0.1, Math.min(3, this.initialScale.y * scaleFactor));
+    }
+
+    // 获取控制点
+    getControlPointAt(x, y) {
+        const pos = this.calculateWatermarkPosition();
+        const controlPoints = this.getWatermarkControlPoints(pos);
+
+        for (const point of controlPoints) {
+            const distance = Math.sqrt(Math.pow(x - point.x, 2) + Math.pow(y - point.y, 2));
+            if (distance <= 10) { // 10像素的检测范围
+                return point;
+            }
+        }
+        return null;
+    }
+
+    // 获取水印控制点位置
+    getWatermarkControlPoints(pos) {
+        const points = [];
+        const { width, height } = this.getWatermarkBounds();
+
+        // 旋转控制点
+        points.push({
+            x: pos.x + width/2 + 20,
+            y: pos.y - height/2,
+            type: 'rotate'
+        });
+
+        // 缩放控制点
+        points.push({
+            x: pos.x + width/2,
+            y: pos.y + height/2,
+            type: 'scale'
+        });
+
+        return points;
+    }
+
+    // 获取水印边界
+    getWatermarkBounds() {
+        let width = 0, height = 0;
+
+        if (this.watermarkSettings.type === 'text') {
+            const settings = this.watermarkSettings.text;
+            width = settings.fontSize * settings.content.length * 0.6;
+            height = settings.fontSize;
+        } else if (this.watermarkImage) {
+            const scale = this.watermarkSettings.image.scale / 100;
+            width = this.watermarkImage.width * scale;
+            height = this.watermarkImage.height * scale;
+        }
+
+        return { width, height };
+    }
+
+    // 获取拖拽模式对应的鼠标指针
+    getCursorForDragMode(mode) {
+        switch (mode) {
+            case 'move': return 'move';
+            case 'rotate': return 'crosshair';
+            case 'scale': return 'nw-resize';
+            default: return 'default';
+        }
     }
 
     onMouseUp(e) {
@@ -1012,11 +1418,22 @@ class WatermarkApp {
         this.elements.fontFamily.value = settings.text.fontFamily;
         this.elements.fontSize.value = settings.text.fontSize;
         this.elements.fontSizeValue.textContent = settings.text.fontSize + 'px';
+        this.elements.fontBold.checked = settings.text.bold;
+        this.elements.fontItalic.checked = settings.text.italic;
         this.elements.textColor.value = settings.text.color;
         this.elements.textStroke.checked = settings.text.hasStroke;
         this.elements.strokeColor.value = settings.text.strokeColor;
         this.elements.strokeWidth.value = settings.text.strokeWidth;
         this.elements.strokeWidthValue.textContent = settings.text.strokeWidth + 'px';
+        this.elements.textShadow.checked = settings.text.hasShadow;
+        this.elements.shadowControls.style.display = settings.text.hasShadow ? 'block' : 'none';
+        this.elements.shadowColor.value = settings.text.shadowColor;
+        this.elements.shadowOffsetX.value = settings.text.shadowOffsetX;
+        this.elements.shadowOffsetXValue.textContent = settings.text.shadowOffsetX + 'px';
+        this.elements.shadowOffsetY.value = settings.text.shadowOffsetY;
+        this.elements.shadowOffsetYValue.textContent = settings.text.shadowOffsetY + 'px';
+        this.elements.shadowBlur.value = settings.text.shadowBlur;
+        this.elements.shadowBlurValue.textContent = settings.text.shadowBlur + 'px';
 
         // 图片设置
         this.elements.imageScale.value = settings.image.scale;
@@ -1037,6 +1454,18 @@ class WatermarkApp {
 
         // 导出设置
         this.elements.outputFormat.value = settings.export.format;
+        this.elements.jpegQualityGroup.style.display = settings.export.format === 'jpeg' ? 'block' : 'none';
+        this.elements.jpegQuality.value = settings.export.quality;
+        this.elements.jpegQualityValue.textContent = settings.export.quality + '%';
+        this.elements.resizeMode.value = settings.export.resizeMode;
+        this.updateResizeControls(settings.export.resizeMode);
+        this.elements.targetWidth.value = settings.export.targetWidth;
+        this.elements.targetHeight.value = settings.export.targetHeight;
+        this.elements.scalePercentage.value = settings.export.scalePercentage;
+        this.elements.scalePercentageValue.textContent = settings.export.scalePercentage + '%';
+        this.elements.customWidth.value = settings.export.customWidth;
+        this.elements.customHeight.value = settings.export.customHeight;
+        this.elements.keepAspectRatio.checked = settings.export.keepAspectRatio;
         this.elements.namingRule.value = settings.export.namingRule;
         this.elements.namingText.value = settings.export.namingText;
         this.elements.namingText.style.display = settings.export.namingRule !== 'original' ? 'block' : 'none';

@@ -558,6 +558,24 @@ body {
     animation: fadeIn 0.3s ease;
 }
 
+/* 复选框组样式 */
+.checkbox-group {
+    display: flex;
+    gap: 15px;
+    margin-top: 5px;
+}
+
+.checkbox-group label {
+    display: flex;
+    align-items: center;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.checkbox-group input[type="checkbox"] {
+    margin-right: 5px;
+}
+
 /* 水印拖拽效果 */
 .watermark-dragging {
     cursor: move !important;
@@ -566,6 +584,70 @@ body {
 .watermark-highlight {
     outline: 2px solid #007bff;
     outline-offset: 2px;
+}
+
+/* 水印控制点样式 */
+.watermark-controls {
+    position: absolute;
+    pointer-events: none;
+}
+
+.control-point {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: #007bff;
+    border: 1px solid #fff;
+    border-radius: 50%;
+    cursor: pointer;
+    pointer-events: auto;
+    z-index: 1000;
+}
+
+.control-point:hover {
+    background: #0056b3;
+    transform: scale(1.2);
+}
+
+.control-point.rotate {
+    background: #28a745;
+    cursor: crosshair;
+}
+
+.control-point.scale {
+    background: #ffc107;
+    cursor: nw-resize;
+}
+
+/* 高级控制组样式 */
+.advanced-controls {
+    background: #f8f9fa;
+    padding: 10px;
+    border-radius: 4px;
+    margin-top: 10px;
+}
+
+.advanced-controls label {
+    font-size: 12px;
+    margin-bottom: 3px;
+}
+
+.advanced-controls input[type="range"] {
+    width: 60%;
+    margin-right: 5px;
+}
+
+/* 尺寸控制样式 */
+#resize-controls > div {
+    margin-bottom: 10px;
+    padding: 8px;
+    background: #f8f9fa;
+    border-radius: 4px;
+}
+
+#resize-controls input[type="number"] {
+    width: 80px;
+    margin-right: 10px;
 }
 
 /* 模态框样式 */

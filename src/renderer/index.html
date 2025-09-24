@@ -83,12 +83,26 @@
                             <option value="Microsoft YaHei">微软雅黑</option>
                             <option value="SimSun">宋体</option>
                             <option value="SimHei">黑体</option>
+                            <option value="KaiTi">楷体</option>
+                            <option value="FangSong">仿宋</option>
+                            <option value="Times New Roman">Times New Roman</option>
+                            <option value="Verdana">Verdana</option>
+                            <option value="Georgia">Georgia</option>
+                            <option value="Impact">Impact</option>
                         </select>
+                        <button id="load-system-fonts" class="btn btn-small">加载系统字体</button>
                     </div>
                     <div class="form-group">
                         <label>字体大小：</label>
                         <input type="range" id="font-size" min="12" max="200" value="48">
                         <span id="font-size-value">48px</span>
+                    </div>
+                    <div class="form-group">
+                        <label>字体样式：</label>
+                        <div class="checkbox-group">
+                            <label><input type="checkbox" id="font-bold"> 粗体</label>
+                            <label><input type="checkbox" id="font-italic"> 斜体</label>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>颜色：</label>
@@ -100,6 +114,23 @@
                         <input type="color" id="stroke-color" value="#000000">
                         <input type="range" id="stroke-width" min="0" max="10" value="2">
                         <span id="stroke-width-value">2px</span>
+                    </div>
+                    <div class="form-group">
+                        <label>阴影：</label>
+                        <input type="checkbox" id="text-shadow">
+                        <div id="shadow-controls" style="display: none;">
+                            <label>阴影颜色：</label>
+                            <input type="color" id="shadow-color" value="#000000">
+                            <label>阴影偏移X：</label>
+                            <input type="range" id="shadow-offset-x" min="-20" max="20" value="3">
+                            <span id="shadow-offset-x-value">3px</span>
+                            <label>阴影偏移Y：</label>
+                            <input type="range" id="shadow-offset-y" min="-20" max="20" value="3">
+                            <span id="shadow-offset-y-value">3px</span>
+                            <label>阴影模糊：</label>
+                            <input type="range" id="shadow-blur" min="0" max="20" value="5">
+                            <span id="shadow-blur-value">5px</span>
+                        </div>
                     </div>
                 </div>
 
@@ -167,6 +198,45 @@
                             <option value="jpeg">JPEG</option>
                             <option value="png">PNG</option>
                         </select>
+                    </div>
+                    <div class="form-group" id="jpeg-quality-group">
+                        <label>JPEG质量：</label>
+                        <input type="range" id="jpeg-quality" min="10" max="100" value="90">
+                        <span id="jpeg-quality-value">90%</span>
+                    </div>
+                    <div class="form-group">
+                        <label>图片尺寸调整：</label>
+                        <select id="resize-mode">
+                            <option value="none">保持原尺寸</option>
+                            <option value="width">按宽度缩放</option>
+                            <option value="height">按高度缩放</option>
+                            <option value="percentage">按百分比缩放</option>
+                            <option value="custom">自定义尺寸</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="resize-controls" style="display: none;">
+                        <div id="width-control" style="display: none;">
+                            <label>目标宽度：</label>
+                            <input type="number" id="target-width" min="50" max="10000" value="1920">
+                            <span>像素</span>
+                        </div>
+                        <div id="height-control" style="display: none;">
+                            <label>目标高度：</label>
+                            <input type="number" id="target-height" min="50" max="10000" value="1080">
+                            <span>像素</span>
+                        </div>
+                        <div id="percentage-control" style="display: none;">
+                            <label>缩放百分比：</label>
+                            <input type="range" id="scale-percentage" min="10" max="200" value="100">
+                            <span id="scale-percentage-value">100%</span>
+                        </div>
+                        <div id="custom-control" style="display: none;">
+                            <label>自定义宽度：</label>
+                            <input type="number" id="custom-width" min="50" max="10000" value="1920">
+                            <label>自定义高度：</label>
+                            <input type="number" id="custom-height" min="50" max="10000" value="1080">
+                            <label><input type="checkbox" id="keep-aspect-ratio" checked> 保持宽高比</label>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>文件命名：</label>
