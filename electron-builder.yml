@@ -1,0 +1,44 @@
+appId: com.watermark.app
+productName: 水印工具
+copyright: Copyright © 2025
+
+directories:
+  output: dist
+
+# 包含必要的文件
+files:
+  - src/**/*
+  - node_modules/**/*
+  - package.json
+
+# 解包 sharp 原生模块，避免 asar 打包问题
+asarUnpack:
+  - node_modules/sharp/**/*
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  artifactName: ${productName}-${version}-${arch}.${ext}
+
+# NSIS 安装程序配置
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  installerIcon: null
+  uninstallerIcon: null
+  installerHeader: null
+  installerSidebar: null
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+
+# Portable 版本配置（免安装）
+portable:
+  artifactName: ${productName}-${version}-portable.${ext}
