@@ -19,8 +19,19 @@ class WatermarkApp {
 
         this.initializeElements();
         this.bindEvents();
-        this.loadConfig();
-        this.loadTemplates();
+
+        // 异步初始化
+        this.initialize();
+    }
+
+    async initialize() {
+        await this.loadConfig();
+        await this.loadTemplates();
+        await this.loadSystemFonts(); // 自动加载系统字体
+
+        // 初始化默认位置按钮状态和UI显示
+        this.setPosition(this.watermarkSettings.position.preset);
+        this.applySettingsToUI();
     }
 
     getDefaultSettings() {
@@ -96,7 +107,6 @@ class WatermarkApp {
             // 文本控制
             textContent: document.getElementById('text-content'),
             fontFamily: document.getElementById('font-family'),
-            loadSystemFonts: document.getElementById('load-system-fonts'),
             fontSize: document.getElementById('font-size'),
             fontSizeValue: document.getElementById('font-size-value'),
             fontBold: document.getElementById('font-bold'),
@@ -107,7 +117,9 @@ class WatermarkApp {
             strokeWidth: document.getElementById('stroke-width'),
             strokeWidthValue: document.getElementById('stroke-width-value'),
             textShadow: document.getElementById('text-shadow'),
+            textStroke: document.getElementById('text-stroke'),
             shadowControls: document.getElementById('shadow-controls'),
+            strokeControls: document.getElementById('stroke-controls'),
             shadowColor: document.getElementById('shadow-color'),
             shadowOffsetX: document.getElementById('shadow-offset-x'),
             shadowOffsetXValue: document.getElementById('shadow-offset-x-value'),
@@ -168,7 +180,15 @@ class WatermarkApp {
             // 进度条
             progressBar: document.getElementById('progress-bar'),
             progressFill: document.querySelector('.progress-fill'),
-            progressText: document.querySelector('.progress-text')
+            progressText: document.querySelector('.progress-text'),
+
+            // 自定义对话框
+            customDialog: document.getElementById('custom-dialog'),
+            dialogTitle: document.getElementById('dialog-title'),
+            dialogMessage: document.getElementById('dialog-message'),
+            dialogInput: document.getElementById('dialog-input'),
+            dialogCancel: document.getElementById('dialog-cancel'),
+            dialogConfirm: document.getElementById('dialog-confirm')
         };
 
         // 初始化高级交互
@@ -197,7 +217,6 @@ class WatermarkApp {
         // 文本控制事件
         this.elements.textContent.addEventListener('input', () => this.updatePreview());
         this.elements.fontFamily.addEventListener('change', () => this.updatePreview());
-        this.elements.loadSystemFonts.addEventListener('click', () => this.loadSystemFonts());
         this.elements.fontSize.addEventListener('input', (e) => {
             this.elements.fontSizeValue.textContent = e.target.value + 'px';
             this.updatePreview();
@@ -215,6 +234,10 @@ class WatermarkApp {
         // 阴影控制事件
         this.elements.textShadow.addEventListener('change', (e) => {
             this.elements.shadowControls.style.display = e.target.checked ? 'block' : 'none';
+            this.updatePreview();
+        });
+        this.elements.textStroke.addEventListener('change', (e) => {
+            this.elements.strokeControls.style.display = e.target.checked ? 'block' : 'none';
             this.updatePreview();
         });
         this.elements.shadowColor.addEventListener('change', () => this.updatePreview());
@@ -500,8 +523,12 @@ class WatermarkApp {
             this.elements.noImage.style.display = 'none';
             this.canvas.style.display = 'block';
 
+            // 显示默认水印
             this.updatePreview();
             this.zoomToFit();
+
+            // 默认选择水印以便交互
+            this.isWatermarkSelected = true;
         };
 
         img.src = 'file://' + currentImage.path;
@@ -546,6 +573,16 @@ class WatermarkApp {
     setPosition(position) {
         this.watermarkSettings.position.preset = position;
 
+        // 重置偏移量，使水印精确定位到预设位置中心
+        this.watermarkSettings.position.offsetX = 0;
+        this.watermarkSettings.position.offsetY = 0;
+
+        // 更新UI控件以反映重置的偏移量
+        this.elements.offsetX.value = 0;
+        this.elements.offsetY.value = 0;
+        this.elements.offsetXValue.textContent = '0px';
+        this.elements.offsetYValue.textContent = '0px';
+
         // 更新按钮样式
         this.elements.positionButtons.forEach(btn => {
             btn.classList.toggle('active', btn.dataset.position === position);
@@ -584,6 +621,7 @@ class WatermarkApp {
         settings.text.strokeColor = this.elements.strokeColor.value;
         settings.text.strokeWidth = parseInt(this.elements.strokeWidth.value);
         settings.text.hasShadow = this.elements.textShadow.checked;
+        settings.text.hasStroke = this.elements.textStroke.checked;
         settings.text.shadowColor = this.elements.shadowColor.value;
         settings.text.shadowOffsetX = parseInt(this.elements.shadowOffsetX.value);
         settings.text.shadowOffsetY = parseInt(this.elements.shadowOffsetY.value);
@@ -638,6 +676,59 @@ class WatermarkApp {
         }
 
         ctx.restore();
+
+        // 如果水印被选中，绘制控制点
+        if (this.isWatermarkSelected) {
+            this.drawWatermarkControls(ctx, pos);
+        }
+    }
+
+    // 绘制水印控制点
+    drawWatermarkControls(ctx, pos) {
+        const { width, height } = this.getWatermarkBounds();
+
+        ctx.save();
+        ctx.globalAlpha = 1;
+
+        // 绘制边框
+        ctx.strokeStyle = '#007bff';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.strokeRect(
+            pos.x - width / 2,
+            pos.y - height / 2,
+            width,
+            height
+        );
+        ctx.setLineDash([]);
+
+        // 绘制旋转控制点 (绿色)
+        const rotatePoint = {
+            x: pos.x + width / 2 + 20,
+            y: pos.y - height / 2
+        };
+        ctx.fillStyle = '#28a745';
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(rotatePoint.x, rotatePoint.y, 6, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+
+        // 绘制缩放控制点 (黄色)
+        const scalePoint = {
+            x: pos.x + width / 2,
+            y: pos.y + height / 2
+        };
+        ctx.fillStyle = '#ffc107';
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(scalePoint.x, scalePoint.y, 6, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
     }
 
     calculateWatermarkPosition() {
@@ -650,7 +741,10 @@ class WatermarkApp {
         let watermarkWidth = 0, watermarkHeight = 0;
 
         if (settings.type === 'text') {
-            const font = `${settings.text.fontSize}px ${settings.text.fontFamily}`;
+            // 确保正确设置字体样式以获得准确的测量
+            const fontWeight = settings.text.bold ? 'bold' : 'normal';
+            const fontStyle = settings.text.italic ? 'italic' : 'normal';
+            const font = `${fontStyle} ${fontWeight} ${settings.text.fontSize}px ${settings.text.fontFamily}`;
             this.ctx.font = font;
             const metrics = this.ctx.measureText(settings.text.content);
             watermarkWidth = metrics.width;
@@ -766,7 +860,7 @@ class WatermarkApp {
         );
     }
 
-    // 加载系统字体
+    // 自动加载系统字体
     async loadSystemFonts() {
         try {
             // 检查浏览器是否支持字体访问API
@@ -774,27 +868,32 @@ class WatermarkApp {
                 const fonts = await window.queryLocalFonts();
                 const fontSelect = this.elements.fontFamily;
 
-                // 清除现有选项
-                const customOptions = Array.from(fontSelect.options).filter(option => option.dataset.custom);
-                customOptions.forEach(option => option.remove());
+                // 获取当前选中的字体，以便保持选择
+                const currentSelection = fontSelect.value;
 
-                // 添加系统字体
+                // 添加系统字体到现有选项之后
                 const uniqueFonts = [...new Set(fonts.map(font => font.family))];
                 uniqueFonts.sort().forEach(fontFamily => {
-                    const option = document.createElement('option');
-                    option.value = fontFamily;
-                    option.textContent = fontFamily;
-                    option.dataset.custom = 'true';
-                    fontSelect.appendChild(option);
+                    // 检查是否已存在此字体选项
+                    const exists = Array.from(fontSelect.options).some(option => option.value === fontFamily);
+                    if (!exists) {
+                        const option = document.createElement('option');
+                        option.value = fontFamily;
+                        option.textContent = fontFamily;
+                        fontSelect.appendChild(option);
+                    }
                 });
 
-                this.showToast('系统字体加载完成', 'success');
+                // 恢复之前的选择
+                fontSelect.value = currentSelection;
+
+                console.log(`已加载 ${uniqueFonts.length} 个系统字体`);
             } else {
-                this.showToast('浏览器不支持系统字体访问', 'warning');
+                console.log('浏览器不支持系统字体访问API，使用默认字体列表');
             }
         } catch (error) {
-            console.error('Error loading system fonts:', error);
-            this.showToast('加载系统字体失败', 'error');
+            console.error('加载系统字体时出错:', error);
+            // 如果加载失败，仍使用默认字体列表
         }
     }
 
@@ -889,15 +988,16 @@ class WatermarkApp {
     }
 
     // 双击事件处理
-    onDoubleClick(e) {
+    async onDoubleClick(e) {
         const rect = this.canvas.getBoundingClientRect();
-        const x = (e.clientX - rect.left) / this.scale;
-        const y = (e.clientY - rect.top) / this.scale;
+        // 修正坐标转换：考虑CSS transform scale
+        const x = (e.clientX - rect.left) * (this.canvas.width / rect.width);
+        const y = (e.clientY - rect.top) * (this.canvas.height / rect.height);
 
         if (this.isPointInWatermark(x, y)) {
             // 双击水印时打开编辑对话框
             if (this.watermarkSettings.type === 'text') {
-                const newText = prompt('编辑水印文字:', this.watermarkSettings.text.content);
+                const newText = await this.showInputDialog('编辑水印', '编辑水印文字:', this.watermarkSettings.text.content);
                 if (newText !== null) {
                     this.watermarkSettings.text.content = newText;
                     this.elements.textContent.value = newText;
@@ -905,11 +1005,13 @@ class WatermarkApp {
                 }
             }
         }
+    }
     // 鼠标事件处理 - 高级交互版本
     onMouseDown(e) {
         const rect = this.canvas.getBoundingClientRect();
-        const x = (e.clientX - rect.left) / this.scale;
-        const y = (e.clientY - rect.top) / this.scale;
+        // 修正坐标转换：考虑CSS transform scale
+        const x = (e.clientX - rect.left) * (this.canvas.width / rect.width);
+        const y = (e.clientY - rect.top) * (this.canvas.height / rect.height);
 
         // 检查是否点击在水印上
         if (this.isPointInWatermark(x, y)) {
@@ -948,9 +1050,9 @@ class WatermarkApp {
 
     onMouseMove(e) {
         const rect = this.canvas.getBoundingClientRect();
-        const x = (e.clientX - rect.left) / this.scale;
-        const y = (e.clientY - rect.top) / this.scale;
-
+        // 修正坐标转换：考虑CSS transform scale
+        const x = (e.clientX - rect.left) * (this.canvas.width / rect.width);
+        const y = (e.clientY - rect.top) * (this.canvas.height / rect.height);
         // 如果没有拖拽，更新鼠标指针
         if (!this.isDragging) {
             if (this.isPointInWatermark(x, y)) {
@@ -1039,15 +1141,15 @@ class WatermarkApp {
 
         // 旋转控制点
         points.push({
-            x: pos.x + width/2 + 20,
-            y: pos.y - height/2,
+            x: pos.x + width / 2 + 20,
+            y: pos.y - height / 2,
             type: 'rotate'
         });
 
         // 缩放控制点
         points.push({
-            x: pos.x + width/2,
-            y: pos.y + height/2,
+            x: pos.x + width / 2,
+            y: pos.y + height / 2,
             type: 'scale'
         });
 
@@ -1060,7 +1162,13 @@ class WatermarkApp {
 
         if (this.watermarkSettings.type === 'text') {
             const settings = this.watermarkSettings.text;
-            width = settings.fontSize * settings.content.length * 0.6;
+            // 使用与 calculateWatermarkPosition 相同的字体设置
+            const fontWeight = settings.bold ? 'bold' : 'normal';
+            const fontStyle = settings.italic ? 'italic' : 'normal';
+            const font = `${fontStyle} ${fontWeight} ${settings.fontSize}px ${settings.fontFamily}`;
+            this.ctx.font = font;
+            const metrics = this.ctx.measureText(settings.content);
+            width = metrics.width;
             height = settings.fontSize;
         } else if (this.watermarkImage) {
             const scale = this.watermarkSettings.image.scale / 100;
@@ -1084,6 +1192,7 @@ class WatermarkApp {
     onMouseUp(e) {
         if (this.isDragging) {
             this.isDragging = false;
+            this.dragMode = 'none';
             this.canvas.style.cursor = 'crosshair';
         }
     }
@@ -1096,10 +1205,16 @@ class WatermarkApp {
     }
 
     isPointInWatermark(x, y) {
-        // 简化的碰撞检测
         const pos = this.calculateWatermarkPosition();
-        const distance = Math.sqrt((x - pos.x) ** 2 + (y - pos.y) ** 2);
-        return distance < 50; // 50像素的检测范围
+        const { width, height } = this.getWatermarkBounds();
+
+        // 检查点是否在水印矩形区域内
+        return (
+            x >= pos.x - width / 2 &&
+            x <= pos.x + width / 2 &&
+            y >= pos.y - height / 2 &&
+            y <= pos.y + height / 2
+        );
     }
 
     updatePositionFromCoordinates(x, y) {
@@ -1108,42 +1223,67 @@ class WatermarkApp {
         const preset = settings.position.preset;
         let baseX = 0, baseY = 0;
 
-        // 计算预设位置的基础坐标
+        // 计算预设位置的基础坐标 (考虑水印尺寸)
+        const { width, height } = this.getWatermarkBounds();
+
         switch (preset) {
             case 'top-left':
-                baseX = 0; baseY = 0;
+                baseX = width / 2; baseY = height / 2;
                 break;
             case 'top-center':
-                baseX = this.canvas.width / 2; baseY = 0;
+                baseX = this.canvas.width / 2; baseY = height / 2;
                 break;
             case 'top-right':
-                baseX = this.canvas.width; baseY = 0;
+                baseX = this.canvas.width - width / 2; baseY = height / 2;
                 break;
             case 'center-left':
-                baseX = 0; baseY = this.canvas.height / 2;
+                baseX = width / 2; baseY = this.canvas.height / 2;
                 break;
             case 'center':
                 baseX = this.canvas.width / 2; baseY = this.canvas.height / 2;
                 break;
             case 'center-right':
-                baseX = this.canvas.width; baseY = this.canvas.height / 2;
+                baseX = this.canvas.width - width / 2; baseY = this.canvas.height / 2;
                 break;
             case 'bottom-left':
-                baseX = 0; baseY = this.canvas.height;
+                baseX = width / 2; baseY = this.canvas.height - height / 2;
                 break;
             case 'bottom-center':
-                baseX = this.canvas.width / 2; baseY = this.canvas.height;
+                baseX = this.canvas.width / 2; baseY = this.canvas.height - height / 2;
                 break;
             case 'bottom-right':
-                baseX = this.canvas.width; baseY = this.canvas.height;
+                baseX = this.canvas.width - width / 2; baseY = this.canvas.height - height / 2;
                 break;
         }
 
         const offsetX = Math.round(x - baseX);
         const offsetY = Math.round(y - baseY);
 
-        this.elements.offsetX.value = offsetX;
-        this.elements.offsetY.value = offsetY;
+        // 更新设置
+        settings.position.offsetX = offsetX;
+        settings.position.offsetY = offsetY;
+
+        // 更新UI - 确保滑块能够显示当前值
+        // 如果值超出当前滑块范围，动态扩展范围
+        const offsetXSlider = this.elements.offsetX;
+        const offsetYSlider = this.elements.offsetY;
+
+        if (offsetX < parseInt(offsetXSlider.min)) {
+            offsetXSlider.min = Math.floor(offsetX / 100) * 100; // 向下取整到最近的100
+        }
+        if (offsetX > parseInt(offsetXSlider.max)) {
+            offsetXSlider.max = Math.ceil(offsetX / 100) * 100; // 向上取整到最近的100
+        }
+
+        if (offsetY < parseInt(offsetYSlider.min)) {
+            offsetYSlider.min = Math.floor(offsetY / 100) * 100;
+        }
+        if (offsetY > parseInt(offsetYSlider.max)) {
+            offsetYSlider.max = Math.ceil(offsetY / 100) * 100;
+        }
+
+        offsetXSlider.value = offsetX;
+        offsetYSlider.value = offsetY;
         this.elements.offsetXValue.textContent = offsetX + 'px';
         this.elements.offsetYValue.textContent = offsetY + 'px';
     }
@@ -1177,9 +1317,38 @@ class WatermarkApp {
     async selectOutputFolder() {
         const result = await ipcRenderer.invoke('select-export-folder');
         if (!result.canceled && result.filePaths && result.filePaths.length > 0) {
-            this.outputPath = result.filePaths[0];
+            const selectedPath = result.filePaths[0];
+
+            // 验证输出文件夹不能与导入图片的源文件夹相同
+            if (this.isOutputFolderSameAsSourceFolder(selectedPath)) {
+                this.showToast('输出文件夹不能与导入图片的源文件夹相同！', 'error');
+                return;
+            }
+
+            this.outputPath = selectedPath;
             this.elements.outputPath.textContent = this.outputPath;
         }
+    }
+
+    // 检查输出文件夹是否与任何源图片文件夹相同
+    isOutputFolderSameAsSourceFolder(outputPath) {
+        if (this.images.length === 0) {
+            return false;
+        }
+
+        // 获取所有导入图片的文件夹路径（去重）
+        const sourceFolders = new Set();
+        this.images.forEach(image => {
+            const folderPath = path.dirname(image.path);
+            // 规范化路径（处理不同的路径分隔符和大小写）
+            sourceFolders.add(path.normalize(folderPath).toLowerCase());
+        });
+
+        // 规范化输出路径
+        const normalizedOutputPath = path.normalize(outputPath).toLowerCase();
+
+        // 检查是否有任何源文件夹与输出文件夹相同
+        return sourceFolders.has(normalizedOutputPath);
     }
 
     async exportAllImages() {
@@ -1190,6 +1359,47 @@ class WatermarkApp {
 
         if (this.images.length === 0) {
             this.showToast('没有图片需要导出', 'error');
+            return;
+        }
+
+        // 检查输出文件夹不能与输入图片的源文件夹相同
+        if (this.isOutputFolderSameAsSourceFolder(this.outputPath)) {
+            this.showToast('输出文件夹不能与导入图片的源文件夹相同！', 'error');
+            return;
+        }
+
+        // 检查导出目录是否存在
+        try {
+            const stats = fs.statSync(this.outputPath);
+            if (!stats.isDirectory()) {
+                this.showToast('输出路径不是有效的文件夹！', 'error');
+                return;
+            }
+        } catch (error) {
+            // 目录不存在，询问用户是否创建
+            const shouldCreate = await this.showConfirmDialog(
+                '目录不存在',
+                `输出文件夹 "${this.outputPath}" 不存在。\n是否创建该文件夹？`
+            );
+
+            if (shouldCreate) {
+                try {
+                    fs.mkdirSync(this.outputPath, { recursive: true });
+                    this.showToast('已创建输出文件夹', 'success');
+                } catch (createError) {
+                    this.showToast(`无法创建输出文件夹: ${createError.message}`, 'error');
+                    return;
+                }
+            } else {
+                return;
+            }
+        }
+
+        // 检查导出目录写权限
+        try {
+            fs.accessSync(this.outputPath, fs.constants.W_OK);
+        } catch (error) {
+            this.showToast('没有输出文件夹的写入权限！', 'error');
             return;
         }
 
@@ -1356,7 +1566,7 @@ class WatermarkApp {
 
     // 模板管理
     async saveTemplate() {
-        const name = prompt('请输入模板名称:');
+        const name = await this.showInputDialog('保存模板', '请输入模板名称:');
         if (!name) return;
 
         this.collectSettings();
@@ -1371,13 +1581,32 @@ class WatermarkApp {
         this.showToast('模板保存成功', 'success');
     }
 
-    loadTemplate(templateName) {
+    async loadTemplate(templateName) {
         if (!templateName) return;
 
         const template = this.templates.find(t => t.name === templateName);
         if (!template) return;
 
         this.watermarkSettings = JSON.parse(JSON.stringify(template.settings));
+
+        // 如果是图片水印且有路径，重新加载图片
+        if (this.watermarkSettings.type === 'image' && this.watermarkSettings.image.path) {
+            const imagePath = this.watermarkSettings.image.path;
+            const img = new Image();
+            await new Promise((resolve) => {
+                img.onload = () => {
+                    this.watermarkImage = img;
+                    resolve();
+                };
+                img.onerror = () => {
+                    console.error('Failed to load watermark image:', imagePath);
+                    this.watermarkImage = null;
+                    resolve();
+                };
+                img.src = 'file://' + imagePath;
+            });
+        }
+
         this.applySettingsToUI();
         this.updatePreview();
     }
@@ -1386,7 +1615,8 @@ class WatermarkApp {
         const selectedTemplate = this.elements.templateSelect.value;
         if (!selectedTemplate) return;
 
-        if (confirm(`确定要删除模板 "${selectedTemplate}" 吗？`)) {
+        const confirmed = await this.showConfirmDialog('删除模板', `确定要删除模板 "${selectedTemplate}" 吗？`);
+        if (confirmed) {
             this.templates = this.templates.filter(t => t.name !== selectedTemplate);
             await this.saveTemplates();
             this.updateTemplateSelect();
@@ -1408,7 +1638,7 @@ class WatermarkApp {
 
     applySettingsToUI() {
         const settings = this.watermarkSettings;
-
+        console.log(settings)
         // 水印类型
         document.querySelector(`input[name="watermark-type"][value="${settings.type}"]`).checked = true;
         this.switchWatermarkType(settings.type);
@@ -1426,7 +1656,9 @@ class WatermarkApp {
         this.elements.strokeWidth.value = settings.text.strokeWidth;
         this.elements.strokeWidthValue.textContent = settings.text.strokeWidth + 'px';
         this.elements.textShadow.checked = settings.text.hasShadow;
+        this.elements.textStroke.checked = settings.text.hasStroke;
         this.elements.shadowControls.style.display = settings.text.hasShadow ? 'block' : 'none';
+        this.elements.strokeControls.style.display = settings.text.hasStroke ? 'block' : 'none';
         this.elements.shadowColor.value = settings.text.shadowColor;
         this.elements.shadowOffsetX.value = settings.text.shadowOffsetX;
         this.elements.shadowOffsetXValue.textContent = settings.text.shadowOffsetX + 'px';
@@ -1438,6 +1670,13 @@ class WatermarkApp {
         // 图片设置
         this.elements.imageScale.value = settings.image.scale;
         this.elements.imageScaleValue.textContent = settings.image.scale + '%';
+
+        // 更新图片水印预览
+        if (settings.type === 'image' && settings.image.path) {
+            this.elements.watermarkPreview.innerHTML = `<img src="file://${settings.image.path}" alt="水印预览">`;
+        } else {
+            this.elements.watermarkPreview.innerHTML = '';
+        }
 
         // 位置设置
         this.setPosition(settings.position.preset);
@@ -1474,10 +1713,18 @@ class WatermarkApp {
     // 配置管理
     async saveConfig() {
         this.collectSettings();
+
+        // 读取现有配置
+        const existingResult = await ipcRenderer.invoke('load-config');
+        const existingConfig = existingResult.success ? existingResult.config : {};
+
+        // 合并配置
         const config = {
+            ...existingConfig,
             watermarkSettings: this.watermarkSettings,
             outputPath: this.outputPath
         };
+
         await ipcRenderer.invoke('save-config', config);
     }
 
@@ -1486,6 +1733,25 @@ class WatermarkApp {
         if (result.success && result.config) {
             if (result.config.watermarkSettings) {
                 this.watermarkSettings = result.config.watermarkSettings;
+
+                // 如果是图片水印且有路径，重新加载图片
+                if (this.watermarkSettings.type === 'image' && this.watermarkSettings.image.path) {
+                    const imagePath = this.watermarkSettings.image.path;
+                    const img = new Image();
+                    await new Promise((resolve) => {
+                        img.onload = () => {
+                            this.watermarkImage = img;
+                            resolve();
+                        };
+                        img.onerror = () => {
+                            console.error('Failed to load watermark image:', imagePath);
+                            this.watermarkImage = null;
+                            resolve();
+                        };
+                        img.src = 'file://' + imagePath;
+                    });
+                }
+
                 this.applySettingsToUI();
             }
             if (result.config.outputPath) {
@@ -1496,7 +1762,16 @@ class WatermarkApp {
     }
 
     async saveTemplates() {
-        const config = { templates: this.templates };
+        // 读取现有配置
+        const existingResult = await ipcRenderer.invoke('load-config');
+        const existingConfig = existingResult.success ? existingResult.config : {};
+
+        // 合并配置
+        const config = {
+            ...existingConfig,
+            templates: this.templates
+        };
+
         await ipcRenderer.invoke('save-config', config);
     }
 
@@ -1520,6 +1795,117 @@ class WatermarkApp {
             toast.classList.remove('show');
             setTimeout(() => document.body.removeChild(toast), 300);
         }, 3000);
+    }
+
+    // 自定义输入对话框 (替代 prompt)
+    async showInputDialog(title, message, defaultValue = '') {
+        return new Promise((resolve) => {
+            const dialog = this.elements.customDialog;
+            const input = this.elements.dialogInput;
+            const cancelBtn = this.elements.dialogCancel;
+            const confirmBtn = this.elements.dialogConfirm;
+
+            // 设置对话框内容
+            this.elements.dialogTitle.textContent = title;
+            this.elements.dialogMessage.textContent = message;
+            input.value = defaultValue;
+            input.style.display = 'block';
+
+            // 显示对话框
+            dialog.style.display = 'flex';
+            input.focus();
+            input.select();
+
+            // 处理确认
+            const handleConfirm = () => {
+                const value = input.value.trim();
+                cleanup();
+                dialog.style.display = 'none';
+                resolve(value || null);
+            };
+
+            // 处理取消
+            const handleCancel = () => {
+                cleanup();
+                dialog.style.display = 'none';
+                resolve(null);
+            };
+
+            // 处理回车键
+            const handleKeyPress = (e) => {
+                if (e.key === 'Enter') {
+                    handleConfirm();
+                } else if (e.key === 'Escape') {
+                    handleCancel();
+                }
+            };
+
+            // 清理事件监听器
+            const cleanup = () => {
+                confirmBtn.removeEventListener('click', handleConfirm);
+                cancelBtn.removeEventListener('click', handleCancel);
+                input.removeEventListener('keypress', handleKeyPress);
+            };
+
+            // 添加事件监听器
+            confirmBtn.addEventListener('click', handleConfirm);
+            cancelBtn.addEventListener('click', handleCancel);
+            input.addEventListener('keypress', handleKeyPress);
+        });
+    }
+
+    // 自定义确认对话框 (替代 confirm)
+    async showConfirmDialog(title, message) {
+        return new Promise((resolve) => {
+            const dialog = this.elements.customDialog;
+            const input = this.elements.dialogInput;
+            const cancelBtn = this.elements.dialogCancel;
+            const confirmBtn = this.elements.dialogConfirm;
+
+            // 设置对话框内容
+            this.elements.dialogTitle.textContent = title;
+            this.elements.dialogMessage.textContent = message;
+            input.style.display = 'none';
+
+            // 显示对话框
+            dialog.style.display = 'flex';
+            confirmBtn.focus();
+
+            // 处理确认
+            const handleConfirm = () => {
+                cleanup();
+                dialog.style.display = 'none';
+                resolve(true);
+            };
+
+            // 处理取消
+            const handleCancel = () => {
+                cleanup();
+                dialog.style.display = 'none';
+                resolve(false);
+            };
+
+            // 处理回车键
+            const handleKeyPress = (e) => {
+                if (e.key === 'Enter') {
+                    handleConfirm();
+                } else if (e.key === 'Escape') {
+                    handleCancel();
+                }
+            };
+
+            // 清理事件监听器
+            const cleanup = () => {
+                confirmBtn.removeEventListener('click', handleConfirm);
+                cancelBtn.removeEventListener('click', handleCancel);
+                window.removeEventListener('keypress', handleKeyPress);
+            };
+
+            // 添加事件监听器
+            confirmBtn.addEventListener('click', handleConfirm);
+            cancelBtn.addEventListener('click', handleCancel);
+            window.addEventListener('keypress', handleKeyPress);
+        });
     }
 }
 
