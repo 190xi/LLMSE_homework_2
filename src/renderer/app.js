@@ -198,6 +198,7 @@ class WatermarkApp {
         this.dragStart = { x: 0, y: 0 };
         this.initialRotation = 0;
         this.initialScale = { x: 1, y: 1 };
+        this.initialImageScale = 100;
     }
 
     bindEvents() {
@@ -1009,7 +1010,7 @@ class WatermarkApp {
     // 鼠标事件处理 - 高级交互版本
     onMouseDown(e) {
         const rect = this.canvas.getBoundingClientRect();
-        // 修正坐标转换：考虑CSS transform scale
+        // 修正坐标转换:考虑CSS transform scale
         const x = (e.clientX - rect.left) * (this.canvas.width / rect.width);
         const y = (e.clientY - rect.top) * (this.canvas.height / rect.height);
 
@@ -1037,6 +1038,8 @@ class WatermarkApp {
                 x: this.watermarkSettings.style.scaleX || 1,
                 y: this.watermarkSettings.style.scaleY || 1
             };
+            // 保存图片水印的初始缩放值
+            this.initialImageScale = this.watermarkSettings.image.scale;
 
             this.canvas.style.cursor = this.getCursorForDragMode(this.dragMode);
 
@@ -1116,8 +1119,19 @@ class WatermarkApp {
 
         const scaleFactor = currentDistance / startDistance;
 
-        this.watermarkSettings.style.scaleX = Math.max(0.1, Math.min(3, this.initialScale.x * scaleFactor));
-        this.watermarkSettings.style.scaleY = Math.max(0.1, Math.min(3, this.initialScale.y * scaleFactor));
+        if (this.watermarkSettings.type === 'text') {
+            // 文本水印使用 scaleX 和 scaleY
+            this.watermarkSettings.style.scaleX = Math.max(0.1, Math.min(3, this.initialScale.x * scaleFactor));
+            this.watermarkSettings.style.scaleY = Math.max(0.1, Math.min(3, this.initialScale.y * scaleFactor));
+        } else if (this.watermarkSettings.type === 'image') {
+            // 图片水印使用 imageScale
+            const newScale = Math.max(10, Math.min(500, this.initialImageScale * scaleFactor));
+            this.watermarkSettings.image.scale = Math.round(newScale);
+
+            // 更新滑块UI
+            this.elements.imageScale.value = this.watermarkSettings.image.scale;
+            this.elements.imageScaleValue.textContent = this.watermarkSettings.image.scale + '%';
+        }
     }
 
     // 获取控制点
